@@ -228,3 +228,6 @@ __marimo__/
 credentials.json
 credentials.lock
 .credentials-*.tmp
+
+# AGENTS.md
+AGENTS.md
