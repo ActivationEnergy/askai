@@ -695,6 +695,51 @@ else:
         self.env["ASKAI_TEST_CAPTURE"] = str(capture)
         return capture
 
+    def test_askdsh_keeps_command_options_in_the_question(self):
+        capture = self.configure_shortcut_fixtures()
+        self.env["TERM"] = "dumb"
+        for question in (
+            "我希望将命令glow的默认参数设置为 “glow -p -w 140”，在fish里，应该怎样操作？",
+            "glow -p codex",
+            "解释 git log --help --version",
+            "glow --debug --json",
+        ):
+            with self.subTest(question=question):
+                result = subprocess.run([str(ROOT / "bin/askdsh"), *question.split()],
+                                        env=self.env, capture_output=True, text=True, timeout=15)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(result.stdout.startswith("测试建议"), result.stdout)
+                self.assertEqual(result.stderr, "")
+                sent = json.loads(capture.read_text())
+                self.assertEqual(Path(sent["argv"][0]).name, "fake-dsh")
+                self.assertEqual(json.loads(sent["stdin"].splitlines()[-1])["question"], question)
+
+    def test_only_a_leading_separator_is_consumed(self):
+        capture = self.path / "prompt"
+        self.env.update(TERM="dumb", ASKAI_TEST_CAPTURE=str(capture))
+        for args, expected in (
+            (("--", "-p", "是什么意思"), "-p 是什么意思"),
+            (("--", "--", "--help"), "-- --help"),
+            (("解释", "git", "checkout", "--", "file"), "解释 git checkout -- file"),
+            (("glow", "--print", "-w", "140"), "glow --print -w 140"),
+        ):
+            with self.subTest(args=args):
+                result = self.invoke("--json", "--shell", "fish", *args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout), response())
+                prompt = json.loads(json.loads(capture.read_text())["stdin"].splitlines()[-1])
+                self.assertEqual(prompt["question"], expected)
+                self.assertEqual(prompt["shell"], "fish")
+
+    def test_invalid_leading_options_fail_before_request(self):
+        capture = self.path / "prompt"
+        self.env.update(TERM="dumb", ASKAI_TEST_CAPTURE=str(capture))
+        for args in (("--typo", "glow"), ("-p", "-w", "140"), ("--print", "--json", "glow")):
+            with self.subTest(args=args):
+                result = self.invoke(*args)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertFalse(capture.exists())
+
     def test_shortcut_executables_work_without_shell_initialization(self):
         capture = self.configure_shortcut_fixtures()
         for name, provider in SHORTCUTS.items():

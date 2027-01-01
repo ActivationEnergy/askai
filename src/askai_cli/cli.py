@@ -27,7 +27,8 @@ from .terminal import Terminal, add_color_argument, argument_parser, configure, 
 def parser() -> argparse.ArgumentParser:
     result = argument_parser(prog="askai", description="用自然语言提问，选择命令后执行。",
                                      epilog="管理命令: askai init SHELL [--hook] [--aliases] | askai doctor | askai providers | askai config")
-    result.add_argument("question", nargs="*", help="问题；可用引号包裹，用 -- 结束选项")
+    result.add_argument("question", nargs=argparse.REMAINDER,
+                        help="请将 AskAI 选项放在问题前。问题以 - 开头时先加 --，例如 askai -- -p 是什么意思")
     result.add_argument("-p", "--provider", help="后端名称；默认优先使用 codex")
     result.add_argument("-m", "--model", help="覆盖后端模型")
     result.add_argument("--shell", choices=SHELLS, help="目标 shell；集成函数会自动传入")
@@ -257,10 +258,10 @@ def _run(argv, *, launcher, exchange) -> int:
     if managed is not None:
         return managed
     p = parser()
-    boundary = argv.index("--") if "--" in argv else len(argv)
-    args = p.parse_intermixed_args(argv[:boundary])
-    if boundary < len(argv):
-        args.question += argv[boundary + 1:]
+    args = p.parse_args(argv)
+    # REMAINDER keeps the separator. A later -- belongs to the command being discussed.
+    if args.question[:1] == ["--"]:
+        args.question = args.question[1:]
     for option in ("provider", "model"):
         value = getattr(args, option)
         if value is not None and not value.strip():

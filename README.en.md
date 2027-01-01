@@ -230,6 +230,12 @@ For complex tasks, an answer may contain a standalone Python script. The source 
 
 ## Useful options
 
+**Starting with 0.1.8, put AskAI options before the question.** Everything from the first word of the question onward belongs to the question. For example, `askdsh Explain glow -p -w 140` sends `-p -w 140` to DSH as part of the question.
+
+Check existing scripts before upgrading. A trailing `--provider` no longer selects a service, so the default service may receive the question. Trailing `--print` and `--json` no longer select an output mode and you may see the interactive menu in a terminal. Change `askai "question" --provider dsh --json` to `askai --provider dsh --json "question"`.
+
+If the question starts with `-` or a management command such as `doctor`, add a separate `--` first, as in `askai -- -p vs -P in scp`. A `--` within the question stays in the text, as in `askai Explain git checkout -- file`.
+
 | Usage | Purpose |
 | --- | --- |
 | `askai --print "question"` | Print the first command without running it |
